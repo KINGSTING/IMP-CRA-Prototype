@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digitalized CRA Tool — LAN Prototype</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --danger: #dc2626;
+      --low: #dcfce7; --low-t: #166534;
+      --mod: #fef9c3; --mod-t: #854d0e;
+      --high: #ffedd5; --high-t: #9a3412;
+      --crit: #fee2e2; --crit-t: #991b1b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+    header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header span { font-size: 0.85rem; color: #94a3b8; }
+    main { max-width: 1120px; margin: 20px auto; padding: 0 16px 40px; display: grid; gap: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+    h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.9rem; background: #fff;
+    }
+    textarea { min-height: 62px; resize: vertical; }
+    button {
+      background: var(--primary); color: #fff; border: none; border-radius: 6px;
+      padding: 8px 14px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #475569; }
+    button.danger { background: var(--danger); padding: 4px 8px; font-size: 0.78rem; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 0.75rem; }
+    .low { background: var(--low); color: var(--low-t); }
+    .mod { background: var(--mod); color: var(--mod-t); }
+    .high { background: var(--high); color: var(--high-t); }
+    .crit { background: var(--crit); color: var(--crit-t); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .hidden { display: none; }
+    #reportOutput { min-height: 260px; font-family: ui-monospace, monospace; font-size: 0.85rem; white-space: pre-wrap; }
+    .status-msg { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Digitalized CRA Tool</h1>
+    <span>LAN Prototype • GraphQL + SQLite + Local Qwen (Ollama)</span>
+  </header>
+
+  <main>
+    <!-- 1. Session Selection / Creation -->
+    <section class="card no-print">
+      <h2>1. Assessment Session</h2>
+      <div class="row" style="margin-bottom: 12px;">
+        <div style="flex: 1; min-width: 240px;">
+          <label for="sessionSelect">Active Session</label>
+          <select id="sessionSelect"></select>
+        </div>
+        <button class="secondary" type="button" onclick="loadSessions()">Refresh</button>
+      </div>
+      <details>
+        <summary style="cursor:pointer; font-size:0.88rem; font-weight:600; color:var(--primary);">+ Create New Session</summary>
+        <form id="sessionForm" class="grid-3" style="margin-top:10px;">
+          <div>
+            <label>Agency Name</label>
+            <input name="agencyName" required placeholder="e.g., Dept. of Public Works" />
+          </div>
+          <div>
+            <label>Office / Unit</label>
+            <input name="officeUnit" required placeholder="e.g., Procurement Unit" />
+          </div>
+          <div>
+            <label>Lead Assessor</label>
+            <input name="leadAssessor" required placeholder="e.g., Juan Dela Cruz" />
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <button type="submit">Create Session</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <div id="workspace" class="hidden" style="display:grid; gap:18px;">
+      <!-- 2. Risk Entry Form -->
+      <section class="card no-print">
+        <h2>2. Add Risk Entry</h2>
+        <form id="riskForm" style="display:grid; gap:10px;">
+          <div class="grid-2">
+            <div>
+              <label>Process Area</label>
+              <input name="processArea" required placeholder="e.g., Bidding & Award" />
+            </div>
+            <div>
+              <label>Action Owner</label>
+              <input name="owner" placeholder="e.g., BAC Secretariat" />
+            </div>
+          </div>
+          <div>
+            <label>Corruption Opportunity / Risk Description</label>
+            <textarea name="corruptionOpportunity" required placeholder="Describe how corruption could occur in this process..."></textarea>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label>Inherent Likelihood (1–5)</label>
+              <select name="inherentLikelihood">
+                <option value="1">1 - Rare</option>
+                <option value="2">2 - Unlikely</option>
+                <option value="3" selected>3 - Possible</option>
+                <option value="4">4 - Likely</option>
+                <option value="5">5 - Almost Certain</option>
+              </select>
+            </div>
+            <div>
+              <label>Inherent Impact (1–5)</label>
+              <select name="inherentImpact">
+                <option value="1">1 - Insignificant</option>
+                <option value="2">2 - Minor</option>
+                <option value="3" selected>3 - Moderate</option>
+                <option value="4">4 - Major</option>
+                <option value="5">5 - Catastrophic</option>
+              </select>
+            </div>
+            <div>
+              <label>Control Effectiveness (1–5)</label>
+              <select name="controlEffectiveness">
+                <option value="1">1 - Weak / None</option>
+                <option value="2">2 - Limited</option>
+                <option value="3" selected>3 - Moderate</option>
+                <option value="4">4 - Strong</option>
+                <option value="5">5 - Very Strong</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label>Existing Controls</label>
+              <textarea name="existingControls" placeholder="Current checks, approvals, or safeguards"></textarea>
+            </div>
+            <div>
+              <label>Proposed Mitigation</label>
+              <textarea name="proposedMitigation" placeholder="Recommended controls to reduce residual risk"></textarea>
+            </div>
+          </div>
+          <div>
+            <button type="submit">Save Risk Entry</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 3. Risk Matrix Table -->
+      <section class="card">
+        <h2>3. Risk Register (Inherent vs. Residual)</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Process Area</th>
+                <th>Corruption Opportunity</th>
+                <th>Inherent</th>
+                <th>Existing Controls</th>
+                <th>Residual</th>
+                <th>Mitigation / Owner</th>
+                <th class="no-print"></th>
+              </tr>
+            </thead>
+            <tbody id="riskTableBody">
+              <tr><td colspan="7" style="color:var(--muted);">No risk entries yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Evidence Manager -->
+      <section class="card no-print">
+        <h2>4. Supporting Evidence Files</h2>
+        <form id="uploadForm" class="grid-3" style="align-items:end; margin-bottom:12px;">
+          <div>
+            <label>Select File (PDF, DOCX, XLSX, IMG, TXT)</label>
+            <input id="evidenceFile" type="file" required />
+          </div>
+          <div>
+            <label>Uploaded By</label>
+            <input id="uploadedBy" value="Team Member" />
+          </div>
+          <div>
+            <button type="submit">Upload to Host</button>
+          </div>
+        </form>
+        <div id="uploadStatus" class="status-msg"></div>
+        <table>
+          <thead>
+            <tr><th>File</th><th>Size</th><th>Uploaded By</th><th>Action</th></tr>
+          </thead>
+          <tbody id="fileTableBody">
+            <tr><td colspan="4" style="color:var(--muted);">No files uploaded yet.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 5. AI Report Drafting Studio -->
+      <section class="card">
+        <h2>5. CRA Report Drafting (Local Qwen via Ollama)</h2>
+        <div class="row no-print" style="margin-bottom:10px;">
+          <button id="draftBtn" type="button" onclick="generateReport()">Generate Draft Report</button>
+          <button class="secondary" type="button" onclick="downloadMarkdown()">Download .md</button>
+          <button class="secondary" type="button" onclick="window.print()">Print / Save PDF</button>
+        </div>
+        <div id="reportStatus" class="status-msg no-print"></div>
+        <textarea id="reportOutput" placeholder="Click 'Generate Draft Report' to have your local Qwen model draft the CRA report from this session's risks..."></textarea>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const GRAPHQL_URL = "/graphql";
+    let currentSessionId = null;
+
+    async function gql(query, variables = {}) {
+      const res = await fetch(GRAPHQL_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+      });
+      const json = await res.json();
+      if (json.errors) throw new Error(json.errors.map(e => e.message).join("; "));
+      return json.data;
+    }
+
+    function riskBadge(score) {
+      if (score >= 16) return `<span class="badge crit">${score} Critical</span>`;
+      if (score >= 10) return `<span class="badge high">${score} High</span>`;
+      if (score >= 5) return `<span class="badge mod">${score} Mod</span>`;
+      return `<span class="badge low">${score} Low</span>`;
+    }
+
+    async function loadSessions(selectId = null) {
+      const data = await gql(`{ sessions { id agencyName officeUnit leadAssessor assessmentDate } }`);
+      const sel = document.getElementById("sessionSelect");
+      if (!data.sessions.length) {
+        sel.innerHTML = `<option value="">No sessions yet — create one below</option>`;
+        document.getElementById("workspace").classList.add("hidden");
+        return;
+      }
+      sel.innerHTML = data.sessions.map(s =>
+        `<option value="${s.id}">${s.agencyName} — ${s.officeUnit} (${s.assessmentDate})</option>`
+      ).join("");
+      currentSessionId = selectId || (data.sessions.some(s => s.id === currentSessionId) ? currentSessionId : data.sessions[0].id);
+      sel.value = currentSessionId;
+      document.getElementById("workspace").classList.remove("hidden");
+      await loadSessionData();
+    }
+
+    async function loadSessionData() {
+      if (!currentSessionId) return;
+      const data = await gql(`
+        query($sid: String!) {
+          riskEntries(sessionId: $sid) {
+            id processArea corruptionOpportunity inherentLikelihood inherentImpact inherentScore
+            existingControls controlEffectiveness residualScore proposedMitigation owner
+          }
+          evidenceFiles(sessionId: $sid) {
+            id originalFilename fileSize uploadedBy downloadUrl
+          }
+          latestReport(sessionId: $sid) {
+            draftContent modelUsed createdAt
+          }
+        }
+      `, { sid: currentSessionId });
+
+      const rBody = document.getElementById("riskTableBody");
+      rBody.innerHTML = data.riskEntries.length ? data.riskEntries.map(r => `
+        <tr>
+          <td><strong>${r.processArea}</strong></td>
+          <td>${r.corruptionOpportunity}</td>
+          <td>${riskBadge(r.inherentScore)}<br><small>L:${r.inherentLikelihood} × I:${r.inherentImpact}</small></td>
+          <td>${r.existingControls || "—"}<br><small>Eff: ${r.controlEffectiveness}/5</small></td>
+          <td>${riskBadge(r.residualScore)}</td>
+          <td>${r.proposedMitigation || "—"}<br><small>${r.owner || ""}</small></td>
+          <td class="no-print"><button class="danger" onclick="deleteRisk('${r.id}')">Delete</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="7" style="color:var(--muted);">No risk entries yet.</td></tr>`;
+
+      const fBody = document.getElementById("fileTableBody");
+      fBody.innerHTML = data.evidenceFiles.length ? data.evidenceFiles.map(f => `
+        <tr>
+          <td>${f.originalFilename}</td>
+          <td>${(f.fileSize / 1024).toFixed(1)} KB</td>
+          <td>${f.uploadedBy}</td>
+          <td><a href="${f.downloadUrl}" target="_blank">Download</a></td>
+        </tr>
+      `).join("") : `<tr><td colspan="4" style="color:var(--muted);">No files uploaded yet.</td></tr>`;
+
+      if (data.latestReport) {
+        document.getElementById("reportOutput").value = data.latestReport.draftContent;
+        document.getElementById("reportStatus").textContent =
+          `Last draft generated with ${data.latestReport.modelUsed}`;
+      } else {
+        document.getElementById("reportOutput").value = "";
+        document.getElementById("reportStatus").textContent = "";
+      }
+    }
+
+    document.getElementById("sessionSelect").addEventListener("change", (e) => {
+      currentSessionId = e.target.value;
+      loadSessionData();
+    });
+
+    document.getElementById("sessionForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const data = await gql(`
+        mutation($a: String!, $o: String!, $l: String!) {
+          createSession(agencyName: $a, officeUnit: $o, leadAssessor: $l) { id }
+        }
+      `, { a: fd.get("agencyName"), o: fd.get("officeUnit"), l: fd.get("leadAssessor") });
+      e.target.reset();
+      await loadSessions(data.createSession.id);
+    });
+
+    document.getElementById("riskForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentSessionId) return;
+      const fd = new FormData(e.target);
+      await gql(`
+        mutation($input: RiskEntryInput!) {
+          saveRiskEntry(data: $input) { id }
+        }
+      `, {
+        input: {
+          sessionId: currentSessionId,
+          processArea: fd.get("processArea"),
+          corruptionOpportunity: fd.get("corruptionOpportunity"),
+          inherentLikelihood: parseInt(fd.get("inherentLikelihood"), 10),
+          inherentImpact: parseInt(fd.get("inherentImpact"), 10),
+          existingControls: fd.get("existingControls"),
+          controlEffectiveness: parseInt(fd.get("controlEffectiveness"), 10),
+          proposedMitigation: fd.get("proposedMitigation"),
+          owner: fd.get("owner"),
+        }
+      });
+      e.target.reset();
+      await loadSessionData();
+    });
+
+    async function deleteRisk(id) {
+      await gql(`mutation($id: String!) { deleteRiskEntry(entryId: $id) }`, { id });
+      await loadSessionData();
+    }
+
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("evidenceFile");
+      if (!fileInput.files.length || !currentSessionId) return;
+      const status = document.getElementById("uploadStatus");
+      status.textContent = "Uploading...";
+
+      const formData = new FormData();
+      formData.append("operations", JSON.stringify({
+        query: `mutation($sid: String!, $file: Upload!, $by: String!) {
+          uploadEvidence(sessionId: $sid, file: $file, uploadedBy: $by) { id originalFilename }
+        }`,
+        variables: {
+          sid: currentSessionId,
+          file: null,
+          by: document.getElementById("uploadedBy").value || "Team Member",
+        },
+      }));
+      formData.append("map", JSON.stringify({ "0": ["variables.file"] }));
+      formData.append("0", fileInput.files[0]);
+
+      try {
+        const res = await fetch(GRAPHQL_URL, { method: "POST", body: formData });
+        const json = await res.json();
+        if (json.errors) throw new Error(json.errors.map(err => err.message).join("; "));
+        status.textContent = `Uploaded: ${json.data.uploadEvidence.originalFilename}`;
+        fileInput.value = "";
+        await loadSessionData();
+      } catch (err) {
+        status.textContent = `Upload failed: ${err.message}`;
+      }
+    });
+
+    async function generateReport() {
+      if (!currentSessionId) return;
+      const btn = document.getElementById("draftBtn");
+      const status = document.getElementById("reportStatus");
+      btn.disabled = true;
+      status.textContent = "Drafting report with local Qwen (Ollama)... this may take 15–60 seconds.";
+      try {
+        const data = await gql(`
+          mutation($sid: String!) {
+            draftCraReport(sessionId: $sid) { draftContent modelUsed }
+          }
+        `, { sid: currentSessionId });
+        document.getElementById("reportOutput").value = data.draftCraReport.draftContent;
+        status.textContent = `Draft ready (${data.draftCraReport.modelUsed}).`;
+      } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function downloadMarkdown() {
+      const content = document.getElementById("reportOutput").value;
+      if (!content) return;
+      const blob = new Blob([content], { type: "text/markdown" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `CRA_Report_${currentSessionId || "draft"}.md`;
+      a.click();
+    }
+
+    loadSessions();
+  </script>
+</body>
+</html>
